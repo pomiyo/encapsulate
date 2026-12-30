@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MxIeWg/Aw8EgfAMi+xJqqRmBoZxBDkGiEBG1sf9GbZc='; style-src 'sha256-IUD3vJ935OIUp3y2rMqj2Hv7350CFbzzvM65tp3Dfm8='; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'">
+<meta name="viewport" content="width=device-width, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Encapsulate</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201024%201024%22%3E%3Crect%20x%3D%22100%22%20y%3D%22100%22%20width%3D%22824%22%20height%3D%22824%22%20rx%3D%22186%22%20fill%3D%22%230b6b5d%22%2F%3E%3Cg%20transform%3D%22rotate(-35%20512%20512)%22%3E%3Crect%20x%3D%22232%22%20y%3D%22372%22%20width%3D%22560%22%20height%3D%22280%22%20rx%3D%22140%22%20fill%3D%22none%22%20stroke%3D%22%23eef1f0%22%20stroke-width%3D%2244%22%2F%3E%3Cpath%20d%3D%22M512%20372H372a140%20140%200%200%200%200%20280h140z%22%20fill%3D%22%23eef1f0%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+<style>:root {
+color-scheme: light dark;
+--ground: light-dark(#eef1f0, #141918);
+--box: light-dark(#fafcfb, #1c2322);
+--raised: light-dark(#fff, #26302e);
+--ink: light-dark(#17211f, #e6eeec);
+--soft: light-dark(#566461, #9aaba7);
+--line: light-dark(#d5dddb, #33403d);
+--accent: light-dark(#0b6b5d, #5cc9b5);
+--on-accent: light-dark(#fff, #0d1f1b);
+--stale: light-dark(#b3261e, #ff9a8f);
+--care: light-dark(#8a5300, #f0b75e);
+font: 16px/1.45 -apple-system, system-ui, Roboto, sans-serif;
+color: var(--ink);
+background: var(--ground);
+-webkit-text-size-adjust: 100%;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+#app { min-height: 100dvh; }
+h1, h2, p, ul { margin: 0; padding: 0; }
+h1 { font-size: 17px; font-weight: 650; }
+h2 { font-size: 17px; font-weight: 650; }
+.soft { color: var(--soft); }
+button, input { font: inherit; color: inherit; }
+button, .button { border: 1px solid var(--line); border-radius: 9px; background: var(--raised); padding: 9px 15px; min-height: 44px; }
+button:disabled { opacity: .65; }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+:focus-visible, .pick:focus-within .button { outline: 2px solid var(--accent); outline-offset: 2px; }
+input { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); padding: 8px 12px; }
+::placeholder { color: var(--soft); opacity: 1; }
+.error { color: var(--stale); }
+.error:empty { display: none; }
+.mark { display: block; width: 28px; height: 14px; flex: none; border-radius: 99px; border: 2px solid var(--accent); background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); }
+.open { min-height: 100dvh; display: grid; place-items: center; padding: 28px 20px; }
+.open form { width: min(360px, 100%); display: grid; gap: 16px; }
+.open .mark { width: 60px; height: 28px; border-width: 3px; }
+.open h1 { font-size: 25px; }
+.field { display: grid; gap: 5px; }
+.field > span:first-child { font-weight: 550; }
+.pick { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pick input { position: absolute; width: 1px; min-height: 0; height: 1px; padding: 0; opacity: 0; }
+.pick .button { flex: none; }
+.chosen { color: var(--soft); overflow-wrap: anywhere; }
+header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 16px 10px; background: var(--ground); border-bottom: 1px solid var(--line); }
+header input { margin-left: auto; max-width: 320px; }
+.made { padding: 12px 16px 0; font-size: 14px; }
+.boxes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; padding: 12px 16px 90px; }
+section { background: var(--box); border: 1px solid var(--line); border-radius: 13px; overflow: hidden; }
+.head { display: flex; gap: 8px; align-items: baseline; padding: 12px 15px; border-bottom: 1px solid var(--line); }
+.empty { padding: 24px 15px; text-align: center; color: var(--soft); }
+ul { list-style: none; }
+.account { display: grid; gap: 7px; padding: 13px 15px; }
+.account + .account { border-top: 1px solid var(--line); }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.line strong { font-weight: 600; overflow-wrap: anywhere; }
+.wrap { flex-wrap: wrap; gap: 0 10px; }
+.server { flex: none; font-size: 14px; color: var(--soft); }
+.live { background: var(--care); color: var(--on-accent); border-radius: 6px; padding: 1px 8px; font-weight: 600; }
+.membership { font-size: 14px; font-weight: 550; }
+.id { display: flex; align-items: center; min-width: 0; color: var(--soft); }
+.id > span { overflow-wrap: anywhere; user-select: text; }
+.id button, .capsule button, .links button, .links a { flex: none; border: 0; background: none; color: var(--accent); padding: 8px 10px; text-decoration: none; }
+.capsule { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 99px; background: var(--raised); padding: 0 6px 0 16px; }
+.capsule code { flex: 1; min-width: 0; overflow-x: auto; white-space: pre; font: 15px ui-monospace, Menlo, monospace; user-select: text; scrollbar-width: none; }
+.note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.links { display: flex; flex-wrap: wrap; align-items: center; margin: 0 -10px -6px; }
+.links a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; flex: 0 1 auto; }
+.notice { position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 32px); background: var(--ink); color: var(--ground); padding: 10px 16px; border-radius: 11px; }
+.notice:empty { display: none; }
+dialog { width: min(380px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 15px; background: var(--box); color: inherit; padding: 20px; }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog form { display: grid; gap: 14px; }
+.actions { display: flex; justify-content: flex-end; gap: 10px; }
+@media (max-width: 1180px) { .boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+.boxes { grid-template-columns: minmax(0, 1fr); }
+.none { display: none; }
+header h1 { display: none; }
+header input { margin-left: 0; max-width: none; }
+}</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">// src/shared/servers.ts
+var _ = ({ app: e, name: t }) => e === "Other" ? t : `${e} ${t}`, D = (e, t) => t === "admin" ? e.adminUrl : e.url, 
+// src/shared/types.ts
+n = [
+	"student",
+	"teacher",
+	"admin",
+	"other"
+];
+// node_modules/@noble/hashes/utils.js
+function r(e) {
+	return e instanceof Uint8Array || ArrayBuffer.isView(e) && e.constructor.name === "Uint8Array" && "BYTES_PER_ELEMENT" in e && e.BYTES_PER_ELEMENT === 1;
+}
+var i = (e) => e ? `"${e}" ` : "", a = (e, t) => Object.prototype.hasOwnProperty.call(e, t);
+function o(e, t = "") {
+	if (typeof e != "number") throw TypeError(i(t) + "expected number, got " + typeof e);
+	if (!Number.isSafeInteger(e) || e < 0) throw RangeError(i(t) + "expected integer >= 0, got " + e);
+	return e;
+}
+function s(e, t = "outputLen") {
+	if (o(e, t), e >= 2 ** 29) throw RangeError(i(t) + "expected fewer than 2^29 bytes");
+	return e;
+}
+function c(e, t = "") {
+	if (typeof e != "boolean") throw TypeError(i(t) + "expected boolean, got type=" + typeof e);
+	return e;
+}
+function l(e, t, n = "") {
+	if (r(e) && (t === void 0 || e.length === t)) return e;
+	t !== void 0 && o(t, "length");
+	let a = r(e), s = t === void 0 ? "" : ` of length ${t}`, c = a ? `length=${e.length}` : `type=${typeof e}`, l = i(n) + "expected Uint8Array" + s + ", got " + c;
+	throw a ? RangeError(l) : TypeError(l);
+}
+var u = (e, t) => {
+	if (typeof e != "object" || !e || Array.isArray(e) || Object.prototype.toString.call(e) !== "[object Object]") throw TypeError(i(t === "object" ? "" : t) + "expected object, got type=" + typeof e);
+}, d = (e, t) => {
+	if (u(e, t), ArrayBuffer.isView(e)) throw TypeError(`"${t}" expected object, got ArrayBuffer view`);
+	if (a(e, "__proto__")) throw TypeError(`"${t}.__proto__" is not allowed`);
+};
+function f(e, t = !0) {
+	if (t !== !0 && t !== !1) throw TypeError("\"checkFinished\" expected boolean, got type=" + typeof t);
+	if (e.destroyed) throw Error("hash was destroyed");
+	if (t && e.finished) throw Error("digest() was already called");
+}
+function p(e, t) {
+	l(e, void 0, "output");
+	let n = t.outputLen;
+	if (!(e.length >= n)) throw RangeError("\"output\" expected length >= " + n);
+}
+function m(...e) {
+	for (let t = 0; t < e.length; t++) e[t].fill(0);
+}
+function h(e) {
+	return new DataView(e.buffer, e.byteOffset, e.byteLength);
+}
+function g(e) {
+	return e << 24 & 0xff000000 | e << 8 & 0xff0000 | e >>> 8 & 65280 | e >>> 24 & 255;
+}
+var e = new Uint8Array(new Uint32Array([287454020]).buffer)[0] === 68 ? (e) => e : function(e) {
+	for (let t = 0; t < e.length; t++) e[t] = g(e[t]);
+	return e;
+};
+function v(e) {
+	let t = globalThis;
+	if (typeof t.scheduler?.yield == "function") {
+		let n = t.scheduler.yield();
+		return e && n.catch(e), n;
+	}
+	return new Promise((e) => t.setTimeout(e, 0));
+}
+async function y(e, t, n, r) {
+	if (o(e, "iters"), o(t, "tick"), typeof n != "function") throw TypeError("callback must be a function");
+	let i = Date.now();
+	for (let a = 0; a < e; a++) {
+		n(a);
+		let e = Date.now() - i;
+		e >= 0 && e < t || (await v(r), i = Date.now());
+	}
+}
+function b(e, t = "") {
+	return typeof e == "string" ? function(e) {
+		if (typeof e != "string") throw TypeError("string expected");
+		let t = new TextEncoder().encode(e);
+		try {
+			return new Uint8Array(t);
+		} finally {
+			m(t);
+		}
+	}(e) : l(e, void 0, t);
+}
+function x(e, t, n = "opts", r = []) {
+	d(e, "defaults"), t !== void 0 && d(t, n);
+	let i = Object.assign(Object.create(null), e, t);
+	if (t === void 0) return i;
+	let o = Object.getPrototypeOf(t);
+	if ((o === Object.prototype || o === null) && Object.getOwnPropertyNames(t).length === Object.keys(t).length) return i;
+	for (let n of r.concat(Object.keys(e))) if (a(t, n)) Object.prototype.propertyIsEnumerable.call(t, n) || (i[n] = t[n]);
+	else if (n in t) {
+		for (let e = o; e !== null; e = Object.getPrototypeOf(e)) if (a(e, n)) {
+			if (e === Object.prototype) break;
+			throw TypeError(`"${n}" option must be an own property`);
+		}
+	}
+	return i;
+}
+// node_modules/@noble/hashes/hmac.js
+var S = class {
+	oHash;
+	iHash;
+	blockLen;
+	outputLen;
+	canXOF = !1;
+	finished = !1;
+	destroyed = !1;
+	constructor(e, t) {
+		if (function(e) {
+			if (typeof e != "function" || typeof e.create != "function") throw TypeError("expected hash wrapped by utils.createHasher");
+			if (Object.prototype.hasOwnProperty.call(e, "tupleMode") && e.tupleMode) throw TypeError("expected a byte-stream hash");
+			if (o(e.outputLen), o(e.blockLen), e.outputLen < 1 || e.blockLen < 1) throw Error("hash blockLen / outputLen must be >= 1");
+		}(e), l(t, void 0, "key"), this.iHash = e.create(), typeof this.iHash.update != "function") throw Error("expected Hash instance");
+		this.blockLen = this.iHash.blockLen, this.outputLen = this.iHash.outputLen;
+		let n = this.blockLen, r = new Uint8Array(n), i, a;
+		try {
+			if (t.length > n) {
+				let n = e.create();
+				try {
+					i = new Uint8Array(s(n.outputLen)), n.update(t).digestInto(i);
+				} finally {
+					n.destroy();
+				}
+			}
+			r.set(i ?? t);
+			for (let e = 0; e < r.length; e++) r[e] ^= 54;
+			this.iHash.update(r), this.oHash = a = e.create();
+			for (let e = 0; e < r.length; e++) r[e] ^= 106;
+			a.update(r);
+		} catch (e) {
+			throw this.iHash.destroy(), a?.destroy(), e;
+		} finally {
+			m(r), i && m(i);
+		}
+	}
+	update(e) {
+		return f(this), this.iHash.update(e), this;
+	}
+	digestInto(e) {
+		f(this), p(e, this), this.finished = !0;
+		let t = e.subarray(0, this.outputLen);
+		this.iHash.digestInto(t), this.oHash.update(t), this.oHash.digestInto(t), this.destroy();
+	}
+	digest() {
+		return f(this), function(e) {
+			let t;
+			try {
+				return t = new Uint8Array(s(e.outputLen)), e.digestInto(t), t;
+			} catch (n) {
+				throw t && m(t), e.destroy(), n;
+			}
+		}(this);
+	}
+	_cloneInto(e) {
+		let t = e;
+		e ||= Object.create(Object.getPrototypeOf(this), {});
+		let { oHash: n, iHash: r, finished: i, destroyed: a, blockLen: o, outputLen: s, canXOF: c } = this;
+		return e = e, e.finished = i, e.destroyed = a, e.blockLen = o, e.outputLen = s, e.canXOF = c, e.oHash = n._cloneInto(t?.oHash), e.iHash = r._cloneInto(t?.iHash), e;
+	}
+	clone() {
+		return this._cloneInto();
+	}
+	destroy() {
+		this.destroyed = !0, this.oHash.destroy(), this.iHash.destroy();
+	}
+}, C = /* @__PURE__ */ (() => {
+	let e = ((e, t, n) => function(e, t) {
+		try {
+			return s(e.outputLen), e.update(t).digest();
+		} catch (t) {
+			throw e.destroy(), t;
+		}
+	}(new S(e, t), n));
+	return e.create = (e, t) => new S(e, t), e;
+})(), 
+// node_modules/@noble/hashes/_u64.js
+w = (e) => e / 2 ** 32 | 0, T = (e) => e >>> 0, 
+// node_modules/@noble/hashes/_md.js
+E = class {
+	blockLen;
+	outputLen;
+	canXOF = !1;
+	padOffset;
+	isLE;
+	buffer;
+	view;
+	finished = !1;
+	length = 0;
+	pos = 0;
+	destroyed = !1;
+	constructor(e, t, n, r) {
+		o(e, "blockLen"), o(t, "outputLen"), o(n, "padOffset"), c(r, "isLE"), this.blockLen = e, this.outputLen = t, this.padOffset = n, this.isLE = r, this.buffer = new Uint8Array(e), this.view = h(this.buffer);
+	}
+	update(e) {
+		f(this), l(e);
+		let { view: t, buffer: n, blockLen: r } = this, i = e.length, a = !1;
+		for (let o = 0; o < i;) {
+			let s = Math.min(r - this.pos, i - o);
+			if (s === r) {
+				if (i - o < 2 * r && e.byteLength - o >= r) {
+					n.set(i === r ? e : e.subarray(o, o + r)), this.process(t, 0), n.fill(0), o += r, a = !0;
+					continue;
+				}
+				let s = h(e);
+				for (; r <= i - o; o += r) this.process(s, o);
+				a = !0;
+			} else n.set(o === 0 && s === i ? e : e.subarray(o, o + s), this.pos), this.pos += s, o += s, this.pos === r && (this.process(t, 0), this.pos = 0, a = !0);
+		}
+		return this.length += e.length, a && this.roundClean(), this;
+	}
+	digestInto(e) {
+		f(this), p(e, this), this.finished = !0;
+		let { buffer: t, view: n, blockLen: r, isLE: i } = this, { pos: a } = this;
+		t[a++] = 128, t.fill(0, a), this.padOffset > r - a && (this.process(n, 0), t.fill(0)), function(e, t, n, r) {
+			let i = w(n), a = T(n);
+			e.setUint32(t, r ? a : i, r), e.setUint32(t + 4, r ? i : a, r);
+		}(n, r - 8, this.length * 8, i), this.process(n, 0), this.roundClean();
+		let o = this.outputLen, s = o / 4, c = this.get();
+		if (o % 4 || s > c.length) throw Error("invalid outputLen");
+		for (let t = 0, n = 0; t < s; t++, n += 4) {
+			let r = c[t];
+			i ? (e[n] = r, e[n + 1] = r >>> 8, e[n + 2] = r >>> 16, e[n + 3] = r >>> 24) : (e[n] = r >>> 24, e[n + 1] = r >>> 16, e[n + 2] = r >>> 8, e[n + 3] = r);
+		}
+	}
+	digest() {
+		let { buffer: e, outputLen: t } = this;
+		this.digestInto(e);
+		let n = e.slice(0, t);
+		return this.destroy(), n;
+	}
+	_cloneIntoMeta(e) {
+		let { buffer: t, length: n, finished: r, destroyed: i, pos: a } = this;
+		return e.destroyed = i, e.finished = r, e.length = n, e.pos = a, a && e.buffer.set(t), e;
+	}
+	clone() {
+		return this._cloneInto();
+	}
+};
+function t(e, t, n) {
+	let r = 0;
+	for (let n = 2, i = 0; i < e.length; n++) {
+		let a = 2;
+		for (; n % a;) a++;
+		if (a === n) {
+			let a = t(n) % 1 * 2 ** 32 | 0;
+			e[i++] = a, r = (r << 5) - r + a | 0;
+		}
+	}
+	if (r !== n) throw Error("invalid SHA2 constants");
+	return e;
+}
+var O = /* @__PURE__ */ t(/* @__PURE__ */ new Uint32Array(8), Math.sqrt, -0x5a65adff), 
+// node_modules/@noble/hashes/sha2.js
+k = /* @__PURE__ */ t(/* @__PURE__ */ new Int32Array(64), Math.cbrt, -366505483), A = /* @__PURE__ */ new Int32Array(/* @__PURE__ */ new ArrayBuffer(64)), j = class extends E {
+	S;
+	constructor(e, t) {
+		super(64, e, 8, !1);
+		let n = /* @__PURE__ */ new Int32Array(8);
+		n.set(t), this.S = n;
+	}
+	get() {
+		return this.S;
+	}
+	_cloneInto(e) {
+		return (e ||= new this.constructor()).S.set(this.S), this._cloneIntoMeta(e);
+	}
+	process(e, t) {
+		for (let n = 0; n < 16; n++, t += 4) A[n] = e.getInt32(t, !1);
+		{
+			let e = this.S, t = A, n = e[0], r = e[1], i = e[2], a = e[3], o = e[4], s = e[5], c = e[6], l = e[7], u = 0, d = 0;
+			for (let e = 0; e < 64; e += 2) {
+				let f = e & 15, p = t[f];
+				if (e >= 16) {
+					let e = t[f + 1 & 15], n = t[f + 14 & 15];
+					p = (p + ((e >>> 7 | e << 25) ^ (e >>> 18 | e << 14) ^ e >>> 3) | 0) + (t[f + 9 & 15] + ((n >>> 17 | n << 15) ^ (n >>> 19 | n << 13) ^ n >>> 10) | 0) | 0, t[f] = p;
+				}
+				u = ((l + k[e] | 0) + p | 0) + (c ^ o & (s ^ c)) | 0, u = u + ((o >>> 6 | o << 26) ^ (o >>> 11 | o << 21) ^ (o >>> 25 | o << 7)) | 0, d = ((n >>> 2 | n << 30) ^ (n >>> 13 | n << 19) ^ (n >>> 22 | n << 10)) + (n & r ^ i & (n ^ r)) | 0, l = c, c = s, s = o, o = a + u | 0, a = i, i = r, r = n, n = u + d | 0;
+				let m = e + 1 & 15, h = t[m];
+				if (e >= 16) {
+					let e = t[m + 1 & 15], n = t[m + 14 & 15];
+					h = (h + ((e >>> 7 | e << 25) ^ (e >>> 18 | e << 14) ^ e >>> 3) | 0) + (t[m + 9 & 15] + ((n >>> 17 | n << 15) ^ (n >>> 19 | n << 13) ^ n >>> 10) | 0) | 0, t[m] = h;
+				}
+				u = ((l + k[e + 1] | 0) + h | 0) + (c ^ o & (s ^ c)) | 0, u = u + ((o >>> 6 | o << 26) ^ (o >>> 11 | o << 21) ^ (o >>> 25 | o << 7)) | 0, d = ((n >>> 2 | n << 30) ^ (n >>> 13 | n << 19) ^ (n >>> 22 | n << 10)) + (n & r ^ i & (n ^ r)) | 0, l = c, c = s, s = o, o = a + u | 0, a = i, i = r, r = n, n = u + d | 0;
+			}
+			e[0] = n + e[0] | 0, e[1] = r + e[1] | 0, e[2] = i + e[2] | 0, e[3] = a + e[3] | 0, e[4] = o + e[4] | 0, e[5] = s + e[5] | 0, e[6] = c + e[6] | 0, e[7] = l + e[7] | 0;
+		}
+	}
+	roundClean() {
+		for (let e = 0; e < 16; e++) A[e] = 0;
+	}
+	destroy() {
+		this.destroyed = !0, this.buffer.fill(0);
+		for (let e = 0; e < 8; e++) this.S[e] = 0;
+	}
+}, M = class extends j {
+	constructor() {
+		super(32, O);
+	}
+}, 
+// node_modules/@noble/hashes/scrypt.js
+N = e, P = /* @__PURE__ */ function(e, t) {
+	return function(e, t, n) {
+		let r = t(void 0);
+		return e.outputLen = r.outputLen, e.blockLen = r.blockLen, e.canXOF = r.canXOF, e.create = (e) => t(e), Object.freeze(e);
+	}((t, n) => {
+		let r = e(n);
+		try {
+			return r.update(t).digest();
+		} catch (e) {
+			throw r.destroy(), e;
+		}
+	}, e, t);
+}(() => new M());
+function F(e, t, n, r) {
+	let i = b(e, "password");
+	try {
+		let e = b(t, "salt");
+		try {
+			let t = r ?? new Uint8Array(n), { iHash: a, oHash: o, outputLen: s } = C.create(P, i), c = new Uint8Array(s), l = /* @__PURE__ */ new Uint8Array(4), u = h(l), d = a._cloneInto().update(e), f = o._cloneInto();
+			a._cloneInto, o._cloneInto;
+			for (let e = 1, r = 0; r < n; e++, r += s) {
+				let n = t.subarray(r, r + s);
+				u.setInt32(0, e, !1), d._cloneInto(f).update(l).digestInto(c), o._cloneInto(f).update(c).digestInto(c), n.set(c.subarray(0, n.length));
+			}
+			return a.destroy(), o.destroy(), d.destroy(), f.destroy(), m(c), t;
+		} finally {
+			typeof t == "string" && m(e);
+		}
+	} finally {
+		typeof e == "string" && m(i);
+	}
+}
+var I = 0x40000800;
+function L(e, t, n, r, i) {
+	let a = r, o = r + 16 * i, s = t + (2 * i - 1) * 16, c = e[s], l = e[s + 1], u = e[s + 2], d = e[s + 3], f = e[s + 4], p = e[s + 5], m = e[s + 6], h = e[s + 7], g = e[s + 8], _ = e[s + 9], v = e[s + 10], y = e[s + 11], b = e[s + 12], x = e[s + 13], S = e[s + 14], C = e[s + 15];
+	for (let r = 0; r < 2 * i; r++) {
+		c ^= e[t], l ^= e[t + 1], u ^= e[t + 2], d ^= e[t + 3], f ^= e[t + 4], p ^= e[t + 5], m ^= e[t + 6], h ^= e[t + 7], g ^= e[t + 8], _ ^= e[t + 9], v ^= e[t + 10], y ^= e[t + 11], b ^= e[t + 12], x ^= e[t + 13], S ^= e[t + 14], C ^= e[t + 15], t += 16;
+		let i = c, s = l, w = u, T = d, E = f, D = p, O = m, k = h, A = g, j = _, M = v, N = y, P = b, F = x, I = S, L = C;
+		for (let e = 0; e < 4; e++) {
+			{
+				let e = i + P | 0;
+				E ^= e << 7 | e >>> 25;
+			}
+			{
+				let e = E + i | 0;
+				A ^= e << 9 | e >>> 23;
+			}
+			{
+				let e = A + E | 0;
+				P ^= e << 13 | e >>> 19;
+			}
+			{
+				let e = P + A | 0;
+				i ^= e << 18 | e >>> 14;
+			}
+			{
+				let e = D + s | 0;
+				j ^= e << 7 | e >>> 25;
+			}
+			{
+				let e = j + D | 0;
+				F ^= e << 9 | e >>> 23;
+			}
+			{
+				let e = F + j | 0;
+				s ^= e << 13 | e >>> 19;
+			}
+			{
+				let e = s + F | 0;
+				D ^= e << 18 | e >>> 14;
+			}
+			{
+				let e = M + O | 0;
+				I ^= e << 7 | e >>> 25;
+			}
+			{
+				let e = I + M | 0;
+				w ^= e << 9 | e >>> 23;
+			}
+			{
+				let e = w + I | 0;
+				O ^= e << 13 | e >>> 19;
+			}
+			{
+				let e = O + w | 0;
+				M ^= e << 18 | e >>> 14;
+			}
+			{
+				let e = L + N | 0;
+				T ^= e << 7 | e >>> 25;
+			}
+			{
+				let e = T + L | 0;
+				k ^= e << 9 | e >>> 23;
+			}
+			{
+				let e = k + T | 0;
+				N ^= e << 13 | e >>> 19;
+			}
+			{
+				let e = N + k | 0;
+				L ^= e << 18 | e >>> 14;
+			}
+			{
+				let e = i + T | 0;
+				s ^= e << 7 | e >>> 25;
+			}
+			{
+				let e = s + i | 0;
+				w ^= e << 9 | e >>> 23;
+			}
+			{
+				let e = w + s | 0;
+				T ^= e << 13 | e >>> 19;
+			}
+			{
+				let e = T + w | 0;
+				i ^= e << 18 | e >>> 14;
+			}
+			{
+				let e = D + E | 0;
+				O ^= e << 7 | e >>> 25;
+			}
+			{
+				let e = O + D | 0;
+				k ^= e << 9 | e >>> 23;
+			}
+			{
+				let e = k + O | 0;
+				E ^= e << 13 | e >>> 19;
+			}
+			{
+				let e = E + k | 0;
+				D ^= e << 18 | e >>> 14;
+			}
+			{
+				let e = M + j | 0;
+				N ^= e << 7 | e >>> 25;
+			}
+			{
+				let e = N + M | 0;
+				A ^= e << 9 | e >>> 23;
+			}
+			{
+				let e = A + N | 0;
+				j ^= e << 13 | e >>> 19;
+			}
+			{
+				let e = j + A | 0;
+				M ^= e << 18 | e >>> 14;
+			}
+			{
+				let e = L + I | 0;
+				P ^= e << 7 | e >>> 25;
+			}
+			{
+				let e = P + L | 0;
+				F ^= e << 9 | e >>> 23;
+			}
+			{
+				let e = F + P | 0;
+				I ^= e << 13 | e >>> 19;
+			}
+			{
+				let e = I + F | 0;
+				L ^= e << 18 | e >>> 14;
+			}
+		}
+		let R = r & 1 ? o : a;
+		c = c + i | 0, n[R] = c, l = l + s | 0, n[R + 1] = l, u = u + w | 0, n[R + 2] = u, d = d + T | 0, n[R + 3] = d, f = f + E | 0, n[R + 4] = f, p = p + D | 0, n[R + 5] = p, m = m + O | 0, n[R + 6] = m, h = h + k | 0, n[R + 7] = h, g = g + A | 0, n[R + 8] = g, _ = _ + j | 0, n[R + 9] = _, v = v + M | 0, n[R + 10] = v, y = y + N | 0, n[R + 11] = y, b = b + P | 0, n[R + 12] = b, x = x + F | 0, n[R + 13] = x, S = S + I | 0, n[R + 14] = S, C = C + L | 0, n[R + 15] = C, r & 1 ? o += 16 : a += 16;
+	}
+}
+async function R(e, t, n) {
+	let { N: r, r: i, p: a, dkLen: c, blockSize32: u, V: d, B32: f, B: p, tmp: h, pwd: g, blockMixCb: _, asyncTick: v } = function(e, t, n) {
+		var r;
+		let { N: i, r: a, p: c, dkLen: u, asyncTick: d, maxmem: f, onProgress: p } = x({
+			dkLen: 32,
+			asyncTick: 10,
+			maxmem: I
+		}, n, "opts", [
+			"N",
+			"r",
+			"p",
+			"onProgress"
+		]);
+		if (o(i, "N"), o(a, "r"), o(c, "p"), o(u, "dkLen"), o(d, "asyncTick"), o(f, "maxmem"), p !== void 0 && typeof p != "function") throw TypeError("\"onProgress\" must be a function");
+		if (a < 1) throw Error("\"r\" expected integer >= 1");
+		let h = 128 * a, g = h / 4, _ = 2 ** 32;
+		if (i <= 1 || i & i - 1 || i > _) throw Error("\"N\" expected a power of 2, and 2^1 <= N <= 2^32");
+		if (c < 1 || c > (_ - 1) * 32 / h) throw Error("\"p\" expected integer 1..((2^32 - 1) * 32) / (128 * r)");
+		if (u < 1 || u > (_ - 1) * 32) throw RangeError("\"dkLen\" expected integer 1..(2^32 - 1) * 32");
+		s(u, "dkLen");
+		let v = h * (i + c + 1);
+		if (v > f) throw RangeError("\"maxmem\" limit was hit: memUsed(128*r*(N+p+1))=" + v + ", maxmem=" + f);
+		if (u > f) throw RangeError("\"maxmem\" limit was hit: dkLen=" + u + ", maxmem=" + f);
+		let y = b(e, "password");
+		typeof t != "string" && l(t, void 0, "salt");
+		let S = typeof e == "string" ? y : function(e) {
+			return Uint8Array.from(l(e));
+		}(y), C, w, T;
+		try {
+			let e = new Uint8Array(h * c);
+			C = e, F(S, t, e.length, e), w = new Int32Array(g * i), T = new Int32Array(g);
+		} catch (e) {
+			throw m(S), C && m(C), e;
+		}
+		let E = (r = C, new Int32Array(r.buffer, r.byteOffset, Math.floor(r.byteLength / 4))), D;
+		if (p) {
+			let e = 2 * i * c, t = Math.max(Math.floor(e / 1e4), 1), n = 0;
+			D = () => {
+				if (n++, p && (!(n % t) || n === e)) try {
+					p(n / e);
+				} catch (e) {
+					throw m(C, w, T, S), e;
+				}
+			};
+		}
+		return {
+			N: i,
+			r: a,
+			p: c,
+			dkLen: u,
+			blockSize32: g,
+			V: w,
+			B32: E,
+			B: C,
+			tmp: T,
+			pwd: S,
+			blockMixCb: D,
+			asyncTick: d
+		};
+	}(e, t, n), S = () => m(p, d, h, g);
+	N(f);
+	let C = r - 1;
+	for (let e = 0; e < a; e++) {
+		let t = u * e;
+		for (let e = 0; e < u; e++) d[e] = f[t + e];
+		let n = 0;
+		await y(r - 1, v, () => {
+			L(d, n, d, n += u, i), _ && _();
+		}, S), L(d, (r - 1) * u, f, t, i), _ && _();
+		let a = f, o = t, s = h, c = 0;
+		await y(r, v, () => {
+			let e = ((a[o + u - 16] & C) >>> 0) * u;
+			for (let t = 0; t < u; t += 8) {
+				let n = o + t, r = e + t;
+				a[n] ^= d[r], a[n + 1] ^= d[r + 1], a[n + 2] ^= d[r + 2], a[n + 3] ^= d[r + 3], a[n + 4] ^= d[r + 4], a[n + 5] ^= d[r + 5], a[n + 6] ^= d[r + 6], a[n + 7] ^= d[r + 7];
+			}
+			L(a, o, s, c, i);
+			let t = a;
+			a = s, s = t;
+			let n = o;
+			o = c, c = n, _ && _();
+		}, S);
+	}
+	return N(f), function(e, t, n, r, i) {
+		try {
+			return F(e, n, t);
+		} finally {
+			m(n, r, i, e);
+		}
+	}(g, c, p, d, h);
+}
+// src/shared/export-format.ts
+var ee = ({ format: e, v: t, kdf: n }) => JSON.stringify([
+	e,
+	t,
+	n.name,
+	n.N,
+	n.r,
+	n.p,
+	n.salt
+]), te = ({ N: e, r: t, p: n }) => Number.isInteger(Math.log2(e)) && e >= 1024 && e <= 2 ** 18 && t === 8 && n === 1, ne = "That password does not open this export, or the file is damaged.", re = "This file is not an Encapsulate export.", ie = "This export is damaged.", 
+// src/web/open-export.ts
+z = (e) => Uint8Array.from(atob(e), (e) => e.charCodeAt(0));
+async function ae(e, t, n) {
+	let r = function(e) {
+		let t;
+		try {
+			t = JSON.parse(e);
+		} catch {
+			throw Error(re);
+		}
+		if (t?.format !== "encapsulate-export") throw Error(re);
+		if (t.v !== 1) throw Error("This export was made by a newer version of Encapsulate.");
+		if (t.kdf?.name !== "scrypt" || !te(t.kdf) || [
+			t.kdf.salt,
+			t.iv,
+			t.tag,
+			t.data
+		].some((e) => typeof e != "string")) throw Error(ie);
+		return t;
+	}(e), { N: i, r: a, p: o, salt: s } = r.kdf, c = await R(new TextEncoder().encode(t.normalize("NFC")), z(s), {
+		N: i,
+		r: a,
+		p: o,
+		dkLen: 32,
+		onProgress: n,
+		asyncTick: 100
+	}), l = await crypto.subtle.importKey("raw", c, "AES-GCM", !1, ["decrypt"]);
+	c.fill(0);
+	let u = z(r.data), d = z(r.tag);
+	if (d.length !== 16) throw Error(ne);
+	let f = new Uint8Array(u.length + d.length), p;
+	f.set(u), f.set(d, u.length);
+	try {
+		p = await crypto.subtle.decrypt({
+			name: "AES-GCM",
+			iv: z(r.iv),
+			additionalData: new TextEncoder().encode(ee(r))
+		}, l, f);
+	} catch {
+		throw Error(ne);
+	}
+	return function(e) {
+		let t = JSON.parse(e);
+		if (!Array.isArray(t?.accounts) || !Array.isArray(t.servers)) throw Error(ie);
+		return t;
+	}(new TextDecoder().decode(p));
+}
+// src/web/main.ts
+var oe = 3e5, se = 12e4, ce = 12e4, le = 2e4, ue = {
+	student: "Students",
+	teacher: "Teachers",
+	admin: "Admins",
+	other: "Others"
+};
+function B(e, t = {}, ...n) {
+	let { label: r, ...i } = t, a = Object.assign(document.createElement(e), i);
+	return r && a.setAttribute("aria-label", r), a.append(...n.filter((e) => e !== null && e !== !1)), a;
+}
+var V = document.getElementById("app"), H = B("p", { className: "notice" });
+H.setAttribute("role", "status");
+var U = null, W = null, G = "", K = Date.now(), q = null, J = 0, de = 0, Y = [];
+function X(e) {
+	H.textContent = e, clearTimeout(de), de = window.setTimeout(() => H.textContent = "", 5e3);
+}
+var et = (e) => e instanceof Error ? e.message : "Something went wrong";
+function Z(e = "") {
+	W = null, G = "", J = 0, Y = [], document.querySelectorAll("dialog").forEach((e) => e.remove()), H.textContent = "", Q(e);
+}
+function Q(e = "") {
+	let t = B("p", {
+		className: "error",
+		textContent: e
+	});
+	t.setAttribute("role", "alert");
+	let n = B("input", {
+		type: "file",
+		id: "file"
+	}), r = B("span", {
+		className: "chosen",
+		textContent: U?.name ?? "No file chosen"
+	}), i = B("input", {
+		type: "password",
+		id: "password",
+		required: !0,
+		autocomplete: "off"
+	}), a = B("button", {
+		className: "primary",
+		type: "submit",
+		textContent: "Open"
+	});
+	n.addEventListener("change", async () => {
+		let [e] = n.files ?? [];
+		e && (U = {
+			name: e.name,
+			text: await e.text()
+		}, r.textContent = e.name, t.textContent = "", i.focus());
+	});
+	let o = B("form", {}, B("span", { className: "mark" }), B("h1", { textContent: "Encapsulate" }), B("p", {
+		className: "soft",
+		textContent: "Opens an export from the Mac app, on this device only. Nothing is uploaded or saved."
+	}), B("div", { className: "field" }, B("span", { textContent: "Export file" }), B("label", { className: "pick" }, n, B("span", {
+		className: "button",
+		textContent: "Choose file"
+	}), r)), B("label", { className: "field" }, B("span", { textContent: "Export password" }), i), t, a);
+	o.addEventListener("submit", async (e) => {
+		if (e.preventDefault(), !U) return void (t.textContent = "Choose your export file first.");
+		a.disabled = !0, t.textContent = "";
+		try {
+			let e = await ae(U.text, i.value, (e) => a.textContent = `Opening ${Math.round(e * 100)}%`);
+			i.value = "", W = e, K = Date.now(), tt();
+		} catch (e) {
+			t.textContent = et(e), a.disabled = !1, a.textContent = "Open", i.select();
+		}
+	}), V.replaceChildren(B("main", { className: "open" }, o));
+}
+function tt() {
+	if (!W) return Q();
+	let { accounts: e, servers: t, exportedAt: r } = W, i = B("input", {
+		type: "search",
+		placeholder: "Search accounts",
+		label: "Filter accounts",
+		value: G
+	}), a = B("main", { className: "boxes" }), o = () => {
+		Y = [];
+		let r = G.toLowerCase().split(/\s+/);
+		a.replaceChildren(...n.map((n) => {
+			let i = e.filter((e) => e.type === n).map((e) => ({
+				account: e,
+				server: t.find((t) => t.id === e.serverId)
+			})), a = i.filter(({ account: e, server: t }) => {
+				let i = [
+					e.label,
+					e.loginId,
+					e.note,
+					e.membershipName,
+					t && _(t),
+					rt(t, n)
+				].join(" ").toLowerCase();
+				return r.every((e) => i.includes(e));
+			}), o = B("section", { label: ue[n] }, B("div", { className: "head" }, B("h2", { textContent: ue[n] }), B("span", {
+				className: "soft",
+				textContent: String(i.length)
+			})), a.length ? B("ul", {}, ...a.map(({ account: e, server: t }) => function(e, t) {
+				let n = t?.live === !0, r = nt(t, e.type), i = B("code", { textContent: "••••••••••" }), a = B("button", {
+					type: "button",
+					textContent: "Show",
+					label: `Show password of ${e.label}`
+				}), o = 0, s = () => {
+					clearTimeout(o), i.textContent = "••••••••••", a.textContent = "Show";
+				};
+				Y.push(s), a.addEventListener("click", async () => {
+					if (a.textContent === "Hide") return s();
+					(!n || await it()) && (i.textContent = e.password, a.textContent = "Hide", o = window.setTimeout(s, le));
+				});
+				let c = (e, t, r, i, a = "Copy") => {
+					let o = B("button", {
+						type: "button",
+						textContent: a,
+						label: e
+					});
+					return o.addEventListener("click", async () => {
+						let e = i && n && Date.now() >= J;
+						if (!e || await it()) try {
+							await navigator.clipboard.writeText(t), X(r);
+						} catch {
+							X(e ? "Confirmed. Tap Copy once more." : "The browser did not allow copying. Use Show and copy it by hand.");
+						}
+					}), o;
+				};
+				return B("li", { className: "account" }, B("div", { className: "line" }, B("strong", { textContent: e.label }), B("span", {
+					className: n ? "server live" : "server",
+					textContent: t ? _(t) : "Unknown server"
+				})), B("div", { className: "line wrap" }, B("span", { className: "id" }, B("span", { textContent: e.loginId }), c(`Copy login of ${e.label}`, e.loginId, "Login copied.", !1)), e.membershipName ? B("span", {
+					className: "membership",
+					textContent: e.membershipName
+				}) : null), B("div", { className: "capsule" }, i, a, c(`Copy password of ${e.label}`, e.password, "Password copied. Copy something else when you are done.", !0)), e.note ? B("p", {
+					className: "note soft",
+					textContent: e.note
+				}) : null, B("div", { className: "links" }, c(`Copy login and password of ${e.label}`, `${e.loginId}
+${e.password}`, "Login and password copied. Copy something else when you are done.", !0, "Copy both"), r && (e.type === "admin" || e.type === "other") ? B("a", {
+					href: r.href,
+					target: "_blank",
+					rel: "noopener noreferrer",
+					textContent: `Open ${r.host}`
+				}) : null));
+			}(e, t))) : B("p", {
+				className: "empty",
+				textContent: i.length ? "Nothing matches the filter." : "None in this export."
+			}));
+			return i.length || o.classList.add("none"), o;
+		}));
+	};
+	i.addEventListener("input", () => {
+		G = i.value, o();
+	});
+	let s = B("button", {
+		type: "button",
+		textContent: "Lock"
+	});
+	s.addEventListener("click", () => Z()), o(), V.replaceChildren(B("header", {}, B("span", { className: "mark" }), B("h1", { textContent: "Encapsulate" }), i, s), B("p", {
+		className: "made soft",
+		textContent: `Exported ${new Date(r).toLocaleString()}. Passwords changed since then are not in this file.`
+	}), a, H);
+}
+function nt(e, t) {
+	let n = e && D(e, t);
+	if (!n) return null;
+	try {
+		let e = new URL(n);
+		return e.protocol === "https:" || e.protocol === "http:" ? e : null;
+	} catch {
+		return null;
+	}
+}
+var rt = (e, t) => nt(e, t)?.host ?? "";
+function it() {
+	return Date.now() < J ? Promise.resolve(!0) : new Promise((e) => {
+		let t = B("p", { className: "error" });
+		t.setAttribute("role", "alert");
+		let n = B("input", {
+			type: "password",
+			required: !0,
+			autocomplete: "off",
+			id: "confirm"
+		}), r = B("button", {
+			type: "button",
+			textContent: "Cancel"
+		}), i = B("button", {
+			type: "submit",
+			className: "primary",
+			textContent: "Continue"
+		}), a = B("form", {}, B("h2", { textContent: "This is a live account" }), B("p", {
+			className: "soft",
+			textContent: "Enter the export password to go on. The page asks again after 2 minutes."
+		}), B("label", { className: "field" }, B("span", { textContent: "Export password" }), n), t, B("div", { className: "actions" }, r, i)), o = B("dialog", { label: "This is a live account" }, a), s = (t) => {
+			o.remove(), e(t && W !== null);
+		};
+		r.addEventListener("click", () => s(!1)), o.addEventListener("cancel", () => s(!1)), a.addEventListener("submit", async (e) => {
+			e.preventDefault(), i.disabled = !0;
+			try {
+				await ae(U.text, n.value), J = Date.now() + ce, s(!0);
+			} catch (e) {
+				t.textContent = et(e), i.disabled = !1, n.select();
+			}
+		}), document.body.append(o), o.showModal(), n.focus();
+	});
+}
+function $() {
+	if (!W) return;
+	let e = Date.now();
+	(e - K > oe || q !== null && e - q > se) && Z("Locked. Enter the export password to open it again.");
+}
+for (let e of [
+	"pointerdown",
+	"keydown",
+	"scroll"
+]) addEventListener(e, () => {
+	$(), K = Date.now();
+}, {
+	passive: !0,
+	capture: !0
+});
+document.addEventListener("visibilitychange", () => {
+	document.hidden ? (q = Date.now(), Y.forEach((e) => e())) : ($(), q = null);
+}), addEventListener("pagehide", () => {
+	U = null, W && Z();
+}), setInterval($, 5e3), window.top === window.self ? window.isSecureContext ? Q() : V.textContent = "Open this page with https://, so that nobody can change it on the way." : V.textContent = "Encapsulate does not run inside another page.";</script>
+</body>
+</html>
